@@ -73,6 +73,17 @@ router.get("/by-grid", (req, res) => {
       .prepare(`SELECT COUNT(*) as count FROM key_people WHERE grid_id = ?`)
       .get(grid.id).count;
 
+    const eligibleCount = db
+      .prepare(
+        `
+      SELECT COUNT(*) as count FROM key_people kp
+      WHERE kp.grid_id = ?
+      AND (EXISTS (SELECT 1 FROM visits v WHERE v.people_id = kp.id)
+           OR EXISTS (SELECT 1 FROM followup_plans fp WHERE fp.people_id = kp.id))
+    `,
+      )
+      .get(grid.id).count;
+
     const visitedPeople = db
       .prepare(
         `
@@ -84,7 +95,9 @@ router.get("/by-grid", (req, res) => {
       .get(grid.id).count;
 
     const visitCoverage =
-      peopleCount > 0 ? ((visitedPeople / peopleCount) * 100).toFixed(1) : 0;
+      eligibleCount > 0
+        ? ((visitedPeople / eligibleCount) * 100).toFixed(1)
+        : 0;
 
     const appInstalled = db
       .prepare(
@@ -97,7 +110,7 @@ router.get("/by-grid", (req, res) => {
       .get(grid.id).count;
 
     const appInstallRate =
-      peopleCount > 0 ? ((appInstalled / peopleCount) * 100).toFixed(1) : 0;
+      eligibleCount > 0 ? ((appInstalled / eligibleCount) * 100).toFixed(1) : 0;
 
     const totalFollowups = db
       .prepare(
@@ -160,6 +173,17 @@ router.get("/by-people-type", (req, res) => {
       )
       .get(type).count;
 
+    const eligibleCount = db
+      .prepare(
+        `
+      SELECT COUNT(*) as count FROM key_people kp
+      WHERE kp.people_type = ?
+      AND (EXISTS (SELECT 1 FROM visits v WHERE v.people_id = kp.id)
+           OR EXISTS (SELECT 1 FROM followup_plans fp WHERE fp.people_id = kp.id))
+    `,
+      )
+      .get(type).count;
+
     const visitedPeople = db
       .prepare(
         `
@@ -172,7 +196,9 @@ router.get("/by-people-type", (req, res) => {
       .get(type).count;
 
     const visitCoverage =
-      peopleCount > 0 ? ((visitedPeople / peopleCount) * 100).toFixed(1) : 0;
+      eligibleCount > 0
+        ? ((visitedPeople / eligibleCount) * 100).toFixed(1)
+        : 0;
 
     const appInstalled = db
       .prepare(
@@ -186,7 +212,7 @@ router.get("/by-people-type", (req, res) => {
       .get(type).count;
 
     const appInstallRate =
-      peopleCount > 0 ? ((appInstalled / peopleCount) * 100).toFixed(1) : 0;
+      eligibleCount > 0 ? ((appInstalled / eligibleCount) * 100).toFixed(1) : 0;
 
     const encounteredFraud = db
       .prepare(
@@ -200,7 +226,9 @@ router.get("/by-people-type", (req, res) => {
       .get(type).count;
 
     const fraudRate =
-      peopleCount > 0 ? ((encounteredFraud / peopleCount) * 100).toFixed(1) : 0;
+      eligibleCount > 0
+        ? ((encounteredFraud / eligibleCount) * 100).toFixed(1)
+        : 0;
 
     return {
       people_type: type,
@@ -341,6 +369,17 @@ router.get("/grid/:id", (req, res) => {
     .prepare(`SELECT COUNT(*) as count FROM key_people WHERE grid_id = ?`)
     .get(id).count;
 
+  const eligiblePeople = db
+    .prepare(
+      `
+    SELECT COUNT(*) as count FROM key_people kp
+    WHERE kp.grid_id = ?
+    AND (EXISTS (SELECT 1 FROM visits v WHERE v.people_id = kp.id)
+         OR EXISTS (SELECT 1 FROM followup_plans fp WHERE fp.people_id = kp.id))
+  `,
+    )
+    .get(id).count;
+
   const visitedPeople = db
     .prepare(
       `
@@ -393,13 +432,13 @@ router.get("/grid/:id", (req, res) => {
       total_people: totalPeople,
       visited_people: visitedPeople,
       visit_coverage:
-        totalPeople > 0
-          ? parseFloat(((visitedPeople / totalPeople) * 100).toFixed(1))
+        eligiblePeople > 0
+          ? parseFloat(((visitedPeople / eligiblePeople) * 100).toFixed(1))
           : 0,
       app_installed: appInstalled,
       app_install_rate:
-        totalPeople > 0
-          ? parseFloat(((appInstalled / totalPeople) * 100).toFixed(1))
+        eligiblePeople > 0
+          ? parseFloat(((appInstalled / eligiblePeople) * 100).toFixed(1))
           : 0,
       total_followups: totalFollowups,
       completed_followups: completedFollowups,

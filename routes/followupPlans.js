@@ -97,8 +97,7 @@ router.get("/weekly", (req, res) => {
     params.push(grid_id);
   }
 
-  whereSql +=
-    " AND fp.plan_date >= date('now', 'weekday 1', '-7 days') AND fp.plan_date <= date('now', 'weekday 0')";
+  whereSql += " AND fp.plan_date <= date('now')";
 
   const list = db
     .prepare(

@@ -392,8 +392,24 @@ router.post(
     }
 
     db.prepare(
-      `UPDATE task_assignments SET evidence_images = ? WHERE id = ?`,
+      `UPDATE task_assignments SET evidence_images = ?, status = 'completed', completed_at = datetime('now') WHERE id = ?`,
     ).run(JSON.stringify(evidenceImages), id);
+
+    const taskId = assignment.task_id;
+    const pendingCount = db
+      .prepare(
+        `
+    SELECT COUNT(*) as count FROM task_assignments 
+    WHERE task_id = ? AND status != 'completed'
+  `,
+      )
+      .get(taskId).count;
+
+    if (pendingCount === 0) {
+      db.prepare(`UPDATE tasks SET status = 'completed' WHERE id = ?`).run(
+        taskId,
+      );
+    }
 
     res.json({
       code: 0,

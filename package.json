@@ -4,14 +4,37 @@
   "description": "社区网格员反诈宣传后台管理系统",
   "main": "server.js",
   "scripts": {
+    "setup": "npm install && npm run db:init",
     "start": "node server.js",
     "dev": "node server.js",
-    "init-db": "node scripts/initDB.js"
+    "db:init": "node scripts/initDB.js",
+    "db:seed": "node scripts/seedData.js",
+    "db:reset": "node scripts/resetDB.js",
+    "lint": "eslint \"**/*.js\"",
+    "lint:fix": "eslint \"**/*.js\" --fix",
+    "format": "prettier --write \"**/*.{js,json,md}\"",
+    "format:check": "prettier --check \"**/*.{js,json,md}\"",
+    "prepare": "husky"
   },
   "dependencies": {
     "express": "^4.18.2",
     "better-sqlite3": "^9.2.2",
     "multer": "^1.4.5-lts.1",
     "cors": "^2.8.5"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.0",
+    "prettier": "^3.2.5",
+    "husky": "^9.0.11",
+    "lint-staged": "^15.2.2"
+  },
+  "lint-staged": {
+    "*.js": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,md}": [
+      "prettier --write"
+    ]
   }
 }

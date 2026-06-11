@@ -5,27 +5,27 @@ const {
   RISK_LEVELS,
   calculateRiskLevel,
   updatePersonRiskLevel,
-  generateFollowupPlan,
+  generateFollowupPlan
 } = require("../riskCalculator");
 
 const PEOPLE_TYPES = {
   elderly: "独居老人",
   mom: "宝妈",
   graduate: "刚毕业找工作",
-  small_business: "做小本生意",
+  small_business: "做小本生意"
 };
 
 const RISK_LEVELS_TEXT = {
   low: "低风险",
   medium: "中风险",
-  high: "高风险",
+  high: "高风险"
 };
 
 router.get("/risk-levels", (req, res) => {
   const levels = Object.entries(RISK_LEVELS).map(([key, value]) => ({
     key,
     value: value.text,
-    followup_days: value.followupDays,
+    followup_days: value.followupDays
   }));
   res.json({ code: 0, message: "success", data: levels });
 });
@@ -39,7 +39,7 @@ router.get("/", (req, res) => {
     people_type,
     risk_level,
     sort_by = "risk_score",
-    sort_order = "desc",
+    sort_order = "desc"
   } = req.query;
   const offset = (page - 1) * pageSize;
 
@@ -64,9 +64,7 @@ router.get("/", (req, res) => {
   }
 
   const validSortFields = ["risk_score", "id", "name", "created_at"];
-  const orderField = validSortFields.includes(sort_by)
-    ? `kp.${sort_by}`
-    : "kp.risk_score";
+  const orderField = validSortFields.includes(sort_by) ? `kp.${sort_by}` : "kp.risk_score";
   const orderDirection = sort_order === "asc" ? "ASC" : "DESC";
 
   const total = db
@@ -82,11 +80,11 @@ router.get("/", (req, res) => {
     ${whereSql}
     ORDER BY ${orderField} ${orderDirection}, kp.id DESC
     LIMIT ? OFFSET ?
-  `,
+  `
     )
     .all(...params, parseInt(pageSize), offset);
 
-  list.forEach((item) => {
+  list.forEach(item => {
     item.people_type_text = PEOPLE_TYPES[item.people_type] || item.people_type;
     item.risk_level_text = RISK_LEVELS_TEXT[item.risk_level] || item.risk_level;
     item.has_app_text = item.has_app ? "已安装" : "未安装";
@@ -99,15 +97,15 @@ router.get("/", (req, res) => {
       list,
       total,
       page: parseInt(page),
-      pageSize: parseInt(pageSize),
-    },
+      pageSize: parseInt(pageSize)
+    }
   });
 });
 
 router.get("/types", (req, res) => {
   const types = Object.entries(PEOPLE_TYPES).map(([key, value]) => ({
     key,
-    value,
+    value
   }));
   res.json({ code: 0, message: "success", data: types });
 });
@@ -121,7 +119,7 @@ router.get("/:id", (req, res) => {
     FROM key_people kp
     LEFT JOIN grids g ON kp.grid_id = g.id
     WHERE kp.id = ?
-  `,
+  `
     )
     .get(id);
 
@@ -129,10 +127,8 @@ router.get("/:id", (req, res) => {
     return res.json({ code: 404, message: "重点人群不存在", data: null });
   }
 
-  person.people_type_text =
-    PEOPLE_TYPES[person.people_type] || person.people_type;
-  person.risk_level_text =
-    RISK_LEVELS_TEXT[person.risk_level] || person.risk_level;
+  person.people_type_text = PEOPLE_TYPES[person.people_type] || person.people_type;
+  person.risk_level_text = RISK_LEVELS_TEXT[person.risk_level] || person.risk_level;
   person.has_app_text = person.has_app ? "已安装" : "未安装";
 
   const riskDetail = calculateRiskLevel(id);
@@ -147,7 +143,7 @@ router.get("/:id", (req, res) => {
     WHERE v.people_id = ?
     ORDER BY v.visit_time DESC
     LIMIT 10
-  `,
+  `
     )
     .all(id);
 
@@ -159,7 +155,7 @@ router.get("/:id", (req, res) => {
     WHERE fp.people_id = ?
     ORDER BY fp.plan_date DESC
     LIMIT 10
-  `,
+  `
     )
     .all(id);
 
@@ -169,15 +165,15 @@ router.get("/:id", (req, res) => {
     data: {
       ...person,
       visits,
-      followups,
-    },
+      followups
+    }
   });
 });
 
 router.post("/:id/recalculate-risk", (req, res) => {
   const { id } = req.params;
 
-  const person = db.prepare(`SELECT * FROM key_people WHERE id = ?`).get(id);
+  const person = db.prepare("SELECT * FROM key_people WHERE id = ?").get(id);
   if (!person) {
     return res.json({ code: 404, message: "重点人群不存在", data: null });
   }
@@ -190,8 +186,8 @@ router.post("/:id/recalculate-risk", (req, res) => {
     message: "风险等级已重新计算",
     data: {
       risk_update: riskUpdate,
-      followup_plan: followupPlan,
-    },
+      followup_plan: followupPlan
+    }
   });
 });
 
@@ -207,14 +203,14 @@ router.post("/", (req, res) => {
     people_type,
     risk_level = "medium",
     has_app = 0,
-    notes,
+    notes
   } = req.body;
 
   if (!name || !grid_id || !people_type) {
     return res.json({
       code: 400,
       message: "姓名、网格、人群类型不能为空",
-      data: null,
+      data: null
     });
   }
 
@@ -222,7 +218,7 @@ router.post("/", (req, res) => {
     return res.json({ code: 400, message: "人群类型不正确", data: null });
   }
 
-  const grid = db.prepare(`SELECT id FROM grids WHERE id = ?`).get(grid_id);
+  const grid = db.prepare("SELECT id FROM grids WHERE id = ?").get(grid_id);
   if (!grid) {
     return res.json({ code: 400, message: "网格不存在", data: null });
   }
@@ -242,7 +238,7 @@ router.post("/", (req, res) => {
     people_type,
     risk_level,
     has_app ? 1 : 0,
-    notes,
+    notes
   );
 
   const newId = result.lastInsertRowid;
@@ -255,8 +251,8 @@ router.post("/", (req, res) => {
     data: {
       id: newId,
       risk_update: riskUpdate,
-      followup_plan: followupPlan,
-    },
+      followup_plan: followupPlan
+    }
   });
 });
 
@@ -273,10 +269,10 @@ router.put("/:id", (req, res) => {
     people_type,
     risk_level,
     has_app,
-    notes,
+    notes
   } = req.body;
 
-  const person = db.prepare(`SELECT * FROM key_people WHERE id = ?`).get(id);
+  const person = db.prepare("SELECT * FROM key_people WHERE id = ?").get(id);
   if (!person) {
     return res.json({ code: 404, message: "重点人群不存在", data: null });
   }
@@ -286,7 +282,7 @@ router.put("/:id", (req, res) => {
   }
 
   if (grid_id) {
-    const grid = db.prepare(`SELECT id FROM grids WHERE id = ?`).get(grid_id);
+    const grid = db.prepare("SELECT id FROM grids WHERE id = ?").get(grid_id);
     if (!grid) {
       return res.json({ code: 400, message: "网格不存在", data: null });
     }
@@ -309,7 +305,7 @@ router.put("/:id", (req, res) => {
     risk_level !== undefined ? risk_level : person.risk_level,
     has_app !== undefined ? (has_app ? 1 : 0) : person.has_app,
     notes !== undefined ? notes : person.notes,
-    id,
+    id
   );
 
   const riskUpdate = updatePersonRiskLevel(id);
@@ -320,20 +316,20 @@ router.put("/:id", (req, res) => {
     message: "更新成功",
     data: {
       risk_update: riskUpdate,
-      followup_plan: followupPlan,
-    },
+      followup_plan: followupPlan
+    }
   });
 });
 
 router.delete("/:id", (req, res) => {
   const { id } = req.params;
 
-  const person = db.prepare(`SELECT * FROM key_people WHERE id = ?`).get(id);
+  const person = db.prepare("SELECT * FROM key_people WHERE id = ?").get(id);
   if (!person) {
     return res.json({ code: 404, message: "重点人群不存在", data: null });
   }
 
-  db.prepare(`DELETE FROM key_people WHERE id = ?`).run(id);
+  db.prepare("DELETE FROM key_people WHERE id = ?").run(id);
 
   res.json({ code: 0, message: "删除成功", data: null });
 });

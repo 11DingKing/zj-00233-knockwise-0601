@@ -4,14 +4,14 @@ const db = require("../db");
 const {
   AWARENESS_LEVELS,
   updatePersonRiskLevel,
-  generateFollowupPlan,
+  generateFollowupPlan
 } = require("../riskCalculator");
 
 router.get("/awareness-levels", (req, res) => {
   const levels = Object.entries(AWARENESS_LEVELS).map(([key, value]) => ({
     key,
     value: value.text,
-    score: value.score,
+    score: value.score
   }));
   res.json({ code: 0, message: "success", data: levels });
 });
@@ -28,7 +28,7 @@ router.get("/", (req, res) => {
     end_date,
     has_app,
     encountered_fraud,
-    is_followup,
+    is_followup
   } = req.query;
 
   const offset = (page - 1) * pageSize;
@@ -88,18 +88,16 @@ router.get("/", (req, res) => {
     ${whereSql}
     ORDER BY v.visit_time DESC
     LIMIT ? OFFSET ?
-  `,
+  `
     )
     .all(...params, parseInt(pageSize), offset);
 
-  list.forEach((item) => {
+  list.forEach(item => {
     item.has_app_text = item.has_app ? "已安装" : "未安装";
     item.encountered_fraud_text = item.encountered_fraud ? "是" : "否";
     item.is_followup_text = item.is_followup ? "是" : "否";
     item.anti_fraud_awareness_text =
-      AWARENESS_LEVELS[item.anti_fraud_awareness]?.text ||
-      item.anti_fraud_awareness ||
-      "未记录";
+      AWARENESS_LEVELS[item.anti_fraud_awareness]?.text || item.anti_fraud_awareness || "未记录";
   });
 
   res.json({
@@ -109,8 +107,8 @@ router.get("/", (req, res) => {
       list,
       total,
       page: parseInt(page),
-      pageSize: parseInt(pageSize),
-    },
+      pageSize: parseInt(pageSize)
+    }
   });
 });
 
@@ -126,7 +124,7 @@ router.get("/:id", (req, res) => {
     LEFT JOIN grid_workers gw ON v.worker_id = gw.id
     LEFT JOIN key_people kp ON v.people_id = kp.id
     WHERE v.id = ?
-  `,
+  `
     )
     .get(id);
 
@@ -138,14 +136,12 @@ router.get("/:id", (req, res) => {
   visit.encountered_fraud_text = visit.encountered_fraud ? "是" : "否";
   visit.is_followup_text = visit.is_followup ? "是" : "否";
   visit.anti_fraud_awareness_text =
-    AWARENESS_LEVELS[visit.anti_fraud_awareness]?.text ||
-    visit.anti_fraud_awareness ||
-    "未记录";
+    AWARENESS_LEVELS[visit.anti_fraud_awareness]?.text || visit.anti_fraud_awareness || "未记录";
 
   res.json({
     code: 0,
     message: "success",
-    data: visit,
+    data: visit
   });
 });
 
@@ -162,34 +158,32 @@ router.post("/", (req, res) => {
     fraud_type,
     is_followup = 0,
     anti_fraud_awareness = "medium",
-    notes,
+    notes
   } = req.body;
 
   if (!grid_id || !visit_time) {
     return res.json({
       code: 400,
       message: "网格和走访时间不能为空",
-      data: null,
+      data: null
     });
   }
 
-  const grid = db.prepare(`SELECT id FROM grids WHERE id = ?`).get(grid_id);
+  const grid = db.prepare("SELECT id FROM grids WHERE id = ?").get(grid_id);
   if (!grid) {
     return res.json({ code: 400, message: "网格不存在", data: null });
   }
 
   if (
     anti_fraud_awareness &&
-    !AWARENESS_LEVELS.hasOwnProperty(anti_fraud_awareness)
+    !Object.prototype.hasOwnProperty.call(AWARENESS_LEVELS, anti_fraud_awareness)
   ) {
     return res.json({ code: 400, message: "反诈意识等级不正确", data: null });
   }
 
   let finalPeopleName = people_name;
   if (people_id && !finalPeopleName) {
-    const person = db
-      .prepare(`SELECT name FROM key_people WHERE id = ?`)
-      .get(people_id);
+    const person = db.prepare("SELECT name FROM key_people WHERE id = ?").get(people_id);
     if (person) finalPeopleName = person.name;
   }
 
@@ -210,7 +204,7 @@ router.post("/", (req, res) => {
     fraud_type,
     is_followup ? 1 : 0,
     anti_fraud_awareness,
-    notes,
+    notes
   );
 
   let riskUpdate = null;
@@ -226,8 +220,8 @@ router.post("/", (req, res) => {
     data: {
       id: result.lastInsertRowid,
       risk_update: riskUpdate,
-      followup_plan: followupPlan,
-    },
+      followup_plan: followupPlan
+    }
   });
 });
 
@@ -245,16 +239,16 @@ router.put("/:id", (req, res) => {
     fraud_type,
     is_followup,
     anti_fraud_awareness,
-    notes,
+    notes
   } = req.body;
 
-  const visit = db.prepare(`SELECT * FROM visits WHERE id = ?`).get(id);
+  const visit = db.prepare("SELECT * FROM visits WHERE id = ?").get(id);
   if (!visit) {
     return res.json({ code: 404, message: "走访记录不存在", data: null });
   }
 
   if (grid_id) {
-    const grid = db.prepare(`SELECT id FROM grids WHERE id = ?`).get(grid_id);
+    const grid = db.prepare("SELECT id FROM grids WHERE id = ?").get(grid_id);
     if (!grid) {
       return res.json({ code: 400, message: "网格不存在", data: null });
     }
@@ -262,7 +256,7 @@ router.put("/:id", (req, res) => {
 
   if (
     anti_fraud_awareness &&
-    !AWARENESS_LEVELS.hasOwnProperty(anti_fraud_awareness)
+    !Object.prototype.hasOwnProperty.call(AWARENESS_LEVELS, anti_fraud_awareness)
   ) {
     return res.json({ code: 400, message: "反诈意识等级不正确", data: null });
   }
@@ -280,18 +274,12 @@ router.put("/:id", (req, res) => {
     visit_time !== undefined ? visit_time : visit.visit_time,
     content !== undefined ? content : visit.content,
     has_app !== undefined ? (has_app ? 1 : 0) : visit.has_app,
-    encountered_fraud !== undefined
-      ? encountered_fraud
-        ? 1
-        : 0
-      : visit.encountered_fraud,
+    encountered_fraud !== undefined ? (encountered_fraud ? 1 : 0) : visit.encountered_fraud,
     fraud_type !== undefined ? fraud_type : visit.fraud_type,
     is_followup !== undefined ? (is_followup ? 1 : 0) : visit.is_followup,
-    anti_fraud_awareness !== undefined
-      ? anti_fraud_awareness
-      : visit.anti_fraud_awareness,
+    anti_fraud_awareness !== undefined ? anti_fraud_awareness : visit.anti_fraud_awareness,
     notes !== undefined ? notes : visit.notes,
-    id,
+    id
   );
 
   const targetPeopleId = people_id !== undefined ? people_id : visit.people_id;
@@ -307,20 +295,20 @@ router.put("/:id", (req, res) => {
     message: "更新成功",
     data: {
       risk_update: riskUpdate,
-      followup_plan: followupPlan,
-    },
+      followup_plan: followupPlan
+    }
   });
 });
 
 router.delete("/:id", (req, res) => {
   const { id } = req.params;
 
-  const visit = db.prepare(`SELECT * FROM visits WHERE id = ?`).get(id);
+  const visit = db.prepare("SELECT * FROM visits WHERE id = ?").get(id);
   if (!visit) {
     return res.json({ code: 404, message: "走访记录不存在", data: null });
   }
 
-  db.prepare(`DELETE FROM visits WHERE id = ?`).run(id);
+  db.prepare("DELETE FROM visits WHERE id = ?").run(id);
 
   res.json({ code: 0, message: "删除成功", data: null });
 });

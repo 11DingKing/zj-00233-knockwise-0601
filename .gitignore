@@ -9,13 +9,43 @@ target/
 .DS_Store
 coverage/
 .turbo/
+
+# 数据库文件
 data/*.db
 data/*.db-journal
+data/*.db-wal
+data/*.db-shm
 data/*.mv.db
 data/*.trace.db
+
+# 上传目录 - 网格员上传的现场佐证图片
+uploads/
+!uploads/.gitkeep
+
+# 图片文件 - 防止现场佐证图片混入版本库
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.bmp
+*.webp
+*.tiff
+*.heic
+*.raw
+
+# Python 相关
 venv/
 __pycache__/
 *.pyc
 .mypy_cache/
 vendor/
 .phpunit.result.cache
+
+# IDE 和编辑器
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Husky 内部
+.husky/_/

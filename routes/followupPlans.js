@@ -1,15 +1,12 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../db");
-const {
-  updatePersonRiskLevel,
-  generateFollowupPlan,
-} = require("../riskCalculator");
+const { updatePersonRiskLevel, generateFollowupPlan } = require("../riskCalculator");
 
 const STATUS_MAP = {
   pending: "待回访",
   completed: "已完成",
-  cancelled: "已取消",
+  cancelled: "已取消"
 };
 
 router.get("/", (req, res) => {
@@ -21,7 +18,7 @@ router.get("/", (req, res) => {
     status,
     start_date,
     end_date,
-    overdue_only,
+    overdue_only
   } = req.query;
 
   const offset = (page - 1) * pageSize;
@@ -68,11 +65,11 @@ router.get("/", (req, res) => {
     ${whereSql}
     ORDER BY fp.plan_date ASC
     LIMIT ? OFFSET ?
-  `,
+  `
     )
     .all(...params, parseInt(pageSize), offset);
 
-  list.forEach((item) => {
+  list.forEach(item => {
     item.status_text = STATUS_MAP[item.status] || item.status;
     const today = new Date().toISOString().split("T")[0];
     item.is_overdue = item.status === "pending" && item.plan_date < today;
@@ -85,8 +82,8 @@ router.get("/", (req, res) => {
       list,
       total,
       page: parseInt(page),
-      pageSize: parseInt(pageSize),
-    },
+      pageSize: parseInt(pageSize)
+    }
   });
 });
 
@@ -113,18 +110,18 @@ router.get("/weekly", (req, res) => {
     LEFT JOIN grids g ON fp.grid_id = g.id
     ${whereSql}
     ORDER BY fp.plan_date ASC
-  `,
+  `
     )
     .all(...params);
 
-  list.forEach((item) => {
+  list.forEach(item => {
     item.status_text = STATUS_MAP[item.status] || item.status;
   });
 
   res.json({
     code: 0,
     message: "success",
-    data: list,
+    data: list
   });
 });
 
@@ -140,7 +137,7 @@ router.get("/:id", (req, res) => {
     LEFT JOIN key_people kp ON fp.people_id = kp.id
     LEFT JOIN grids g ON fp.grid_id = g.id
     WHERE fp.id = ?
-  `,
+  `
     )
     .get(id);
 
@@ -155,7 +152,7 @@ router.get("/:id", (req, res) => {
   res.json({
     code: 0,
     message: "success",
-    data: plan,
+    data: plan
   });
 });
 
@@ -166,13 +163,11 @@ router.post("/", (req, res) => {
     return res.json({
       code: 400,
       message: "回访对象和计划日期不能为空",
-      data: null,
+      data: null
     });
   }
 
-  const person = db
-    .prepare(`SELECT id, grid_id FROM key_people WHERE id = ?`)
-    .get(people_id);
+  const person = db.prepare("SELECT id, grid_id FROM key_people WHERE id = ?").get(people_id);
   if (!person) {
     return res.json({ code: 400, message: "回访对象不存在", data: null });
   }
@@ -188,7 +183,7 @@ router.post("/", (req, res) => {
   res.json({
     code: 0,
     message: "创建成功",
-    data: { id: result.lastInsertRowid },
+    data: { id: result.lastInsertRowid }
   });
 });
 
@@ -196,7 +191,7 @@ router.put("/:id", (req, res) => {
   const { id } = req.params;
   const { reason, plan_date, status, notes } = req.body;
 
-  const plan = db.prepare(`SELECT * FROM followup_plans WHERE id = ?`).get(id);
+  const plan = db.prepare("SELECT * FROM followup_plans WHERE id = ?").get(id);
   if (!plan) {
     return res.json({ code: 404, message: "回访计划不存在", data: null });
   }
@@ -210,7 +205,7 @@ router.put("/:id", (req, res) => {
     plan_date !== undefined ? plan_date : plan.plan_date,
     status !== undefined ? status : plan.status,
     notes !== undefined ? notes : plan.notes,
-    id,
+    id
   );
 
   res.json({ code: 0, message: "更新成功", data: null });
@@ -220,7 +215,7 @@ router.post("/:id/complete", (req, res) => {
   const { id } = req.params;
   const { visit_id, actual_date, notes } = req.body;
 
-  const plan = db.prepare(`SELECT * FROM followup_plans WHERE id = ?`).get(id);
+  const plan = db.prepare("SELECT * FROM followup_plans WHERE id = ?").get(id);
   if (!plan) {
     return res.json({ code: 404, message: "回访计划不存在", data: null });
   }
@@ -249,20 +244,20 @@ router.post("/:id/complete", (req, res) => {
     message: "回访完成",
     data: {
       risk_update: riskUpdate,
-      next_followup_plan: nextFollowupPlan,
-    },
+      next_followup_plan: nextFollowupPlan
+    }
   });
 });
 
 router.delete("/:id", (req, res) => {
   const { id } = req.params;
 
-  const plan = db.prepare(`SELECT * FROM followup_plans WHERE id = ?`).get(id);
+  const plan = db.prepare("SELECT * FROM followup_plans WHERE id = ?").get(id);
   if (!plan) {
     return res.json({ code: 404, message: "回访计划不存在", data: null });
   }
 
-  db.prepare(`DELETE FROM followup_plans WHERE id = ?`).run(id);
+  db.prepare("DELETE FROM followup_plans WHERE id = ?").run(id);
 
   res.json({ code: 0, message: "删除成功", data: null });
 });

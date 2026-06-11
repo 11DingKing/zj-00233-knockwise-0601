@@ -1,0 +1,2 @@
+echo "🔍 正在检查代码规范..."
+npx lint-staged

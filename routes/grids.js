@@ -13,9 +13,7 @@ router.get("/", (req, res) => {
     params.push(`%${keyword}%`, `%${keyword}%`);
   }
 
-  const total = db
-    .prepare(`SELECT COUNT(*) as count FROM grids ${whereSql}`)
-    .get(...params).count;
+  const total = db.prepare(`SELECT COUNT(*) as count FROM grids ${whereSql}`).get(...params).count;
 
   const list = db
     .prepare(
@@ -27,7 +25,7 @@ router.get("/", (req, res) => {
     ${whereSql}
     ORDER BY g.id ASC
     LIMIT ? OFFSET ?
-  `,
+  `
     )
     .all(...params, parseInt(pageSize), offset);
 
@@ -38,38 +36,34 @@ router.get("/", (req, res) => {
       list,
       total,
       page: parseInt(page),
-      pageSize: parseInt(pageSize),
-    },
+      pageSize: parseInt(pageSize)
+    }
   });
 });
 
 router.get("/all", (req, res) => {
-  const list = db
-    .prepare(`SELECT id, name, code FROM grids ORDER BY id ASC`)
-    .all();
+  const list = db.prepare("SELECT id, name, code FROM grids ORDER BY id ASC").all();
   res.json({
     code: 0,
     message: "success",
-    data: list,
+    data: list
   });
 });
 
 router.get("/:id", (req, res) => {
   const { id } = req.params;
-  const grid = db.prepare(`SELECT * FROM grids WHERE id = ?`).get(id);
+  const grid = db.prepare("SELECT * FROM grids WHERE id = ?").get(id);
 
   if (!grid) {
     return res.json({ code: 404, message: "网格不存在", data: null });
   }
 
-  const workers = db
-    .prepare(`SELECT * FROM grid_workers WHERE grid_id = ?`)
-    .all(id);
+  const workers = db.prepare("SELECT * FROM grid_workers WHERE grid_id = ?").all(id);
   const peopleCount = db
-    .prepare(`SELECT COUNT(*) as count FROM key_people WHERE grid_id = ?`)
+    .prepare("SELECT COUNT(*) as count FROM key_people WHERE grid_id = ?")
     .get(id).count;
   const visitCount = db
-    .prepare(`SELECT COUNT(*) as count FROM visits WHERE grid_id = ?`)
+    .prepare("SELECT COUNT(*) as count FROM visits WHERE grid_id = ?")
     .get(id).count;
 
   res.json({
@@ -79,8 +73,8 @@ router.get("/:id", (req, res) => {
       ...grid,
       workers,
       people_count: peopleCount,
-      visit_count: visitCount,
-    },
+      visit_count: visitCount
+    }
   });
 });
 
@@ -91,24 +85,24 @@ router.post("/", (req, res) => {
     return res.json({
       code: 400,
       message: "网格名称和编号不能为空",
-      data: null,
+      data: null
     });
   }
 
-  const existing = db.prepare(`SELECT id FROM grids WHERE code = ?`).get(code);
+  const existing = db.prepare("SELECT id FROM grids WHERE code = ?").get(code);
   if (existing) {
     return res.json({ code: 400, message: "网格编号已存在", data: null });
   }
 
   const stmt = db.prepare(
-    `INSERT INTO grids (name, code, area, address, household_count) VALUES (?, ?, ?, ?, ?)`,
+    "INSERT INTO grids (name, code, area, address, household_count) VALUES (?, ?, ?, ?, ?)"
   );
   const result = stmt.run(name, code, area, address, household_count);
 
   res.json({
     code: 0,
     message: "创建成功",
-    data: { id: result.lastInsertRowid },
+    data: { id: result.lastInsertRowid }
   });
 });
 
@@ -116,15 +110,13 @@ router.put("/:id", (req, res) => {
   const { id } = req.params;
   const { name, code, area, address, household_count } = req.body;
 
-  const grid = db.prepare(`SELECT * FROM grids WHERE id = ?`).get(id);
+  const grid = db.prepare("SELECT * FROM grids WHERE id = ?").get(id);
   if (!grid) {
     return res.json({ code: 404, message: "网格不存在", data: null });
   }
 
   if (code && code !== grid.code) {
-    const existing = db
-      .prepare(`SELECT id FROM grids WHERE code = ? AND id != ?`)
-      .get(code, id);
+    const existing = db.prepare("SELECT id FROM grids WHERE code = ? AND id != ?").get(code, id);
     if (existing) {
       return res.json({ code: 400, message: "网格编号已存在", data: null });
     }
@@ -140,7 +132,7 @@ router.put("/:id", (req, res) => {
     area !== undefined ? area : grid.area,
     address !== undefined ? address : grid.address,
     household_count !== undefined ? household_count : grid.household_count,
-    id,
+    id
   );
 
   res.json({ code: 0, message: "更新成功", data: null });
@@ -149,23 +141,23 @@ router.put("/:id", (req, res) => {
 router.delete("/:id", (req, res) => {
   const { id } = req.params;
 
-  const grid = db.prepare(`SELECT * FROM grids WHERE id = ?`).get(id);
+  const grid = db.prepare("SELECT * FROM grids WHERE id = ?").get(id);
   if (!grid) {
     return res.json({ code: 404, message: "网格不存在", data: null });
   }
 
   const peopleCount = db
-    .prepare(`SELECT COUNT(*) as count FROM key_people WHERE grid_id = ?`)
+    .prepare("SELECT COUNT(*) as count FROM key_people WHERE grid_id = ?")
     .get(id).count;
   if (peopleCount > 0) {
     return res.json({
       code: 400,
       message: "该网格下还有重点人群，无法删除",
-      data: null,
+      data: null
     });
   }
 
-  db.prepare(`DELETE FROM grids WHERE id = ?`).run(id);
+  db.prepare("DELETE FROM grids WHERE id = ?").run(id);
 
   res.json({ code: 0, message: "删除成功", data: null });
 });

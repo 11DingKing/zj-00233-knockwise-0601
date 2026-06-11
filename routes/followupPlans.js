@@ -1,6 +1,10 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../db");
+const {
+  updatePersonRiskLevel,
+  generateFollowupPlan,
+} = require("../riskCalculator");
 
 const STATUS_MAP = {
   pending: "待回访",
@@ -233,7 +237,21 @@ router.post("/:id/complete", (req, res) => {
   `);
   stmt.run(finalDate, visit_id, notes, id);
 
-  res.json({ code: 0, message: "回访完成", data: null });
+  let riskUpdate = null;
+  let nextFollowupPlan = null;
+  if (plan.people_id) {
+    riskUpdate = updatePersonRiskLevel(plan.people_id);
+    nextFollowupPlan = generateFollowupPlan(plan.people_id);
+  }
+
+  res.json({
+    code: 0,
+    message: "回访完成",
+    data: {
+      risk_update: riskUpdate,
+      next_followup_plan: nextFollowupPlan,
+    },
+  });
 });
 
 router.delete("/:id", (req, res) => {

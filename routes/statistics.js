@@ -32,6 +32,28 @@ router.get("/overview", (req, res) => {
       `SELECT COUNT(*) as count FROM key_people WHERE risk_level = 'high'`,
     )
     .get().count;
+  const mediumRiskCount = db
+    .prepare(
+      `SELECT COUNT(*) as count FROM key_people WHERE risk_level = 'medium'`,
+    )
+    .get().count;
+  const lowRiskCount = db
+    .prepare(
+      `SELECT COUNT(*) as count FROM key_people WHERE risk_level = 'low'`,
+    )
+    .get().count;
+
+  const highRiskFollowups = db
+    .prepare(
+      `
+    SELECT COUNT(*) as total,
+           SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed
+    FROM followup_plans fp
+    INNER JOIN key_people kp ON fp.people_id = kp.id
+    WHERE kp.risk_level = 'high'
+  `,
+    )
+    .get();
 
   const totalAppInstalled = db
     .prepare(
@@ -56,6 +78,24 @@ router.get("/overview", (req, res) => {
       task_count: taskCount,
       pending_followup: pendingFollowup,
       high_risk_count: highRiskCount,
+      medium_risk_count: mediumRiskCount,
+      low_risk_count: lowRiskCount,
+      risk_distribution: {
+        high: highRiskCount,
+        medium: mediumRiskCount,
+        low: lowRiskCount,
+      },
+      high_risk_followup_total: highRiskFollowups.total || 0,
+      high_risk_followup_completed: highRiskFollowups.completed || 0,
+      high_risk_followup_rate:
+        highRiskFollowups.total > 0
+          ? parseFloat(
+              (
+                (highRiskFollowups.completed / highRiskFollowups.total) *
+                100
+              ).toFixed(1),
+            )
+          : 0,
       app_install_rate: parseFloat(appInstallRate),
     },
   });
@@ -72,6 +112,22 @@ router.get("/by-grid", (req, res) => {
     const peopleCount = db
       .prepare(`SELECT COUNT(*) as count FROM key_people WHERE grid_id = ?`)
       .get(grid.id).count;
+
+    const riskByLevel = db
+      .prepare(
+        `
+      SELECT risk_level, COUNT(*) as count 
+      FROM key_people 
+      WHERE grid_id = ? 
+      GROUP BY risk_level
+    `,
+      )
+      .all(grid.id);
+
+    const riskDistribution = { high: 0, medium: 0, low: 0 };
+    riskByLevel.forEach((r) => {
+      riskDistribution[r.risk_level] = r.count;
+    });
 
     const eligibleCount = db
       .prepare(
@@ -133,6 +189,18 @@ router.get("/by-grid", (req, res) => {
         ? ((completedFollowups / totalFollowups) * 100).toFixed(1)
         : 0;
 
+    const highRiskFollowups = db
+      .prepare(
+        `
+      SELECT COUNT(*) as total,
+             SUM(CASE WHEN fp.status = 'completed' THEN 1 ELSE 0 END) as completed
+      FROM followup_plans fp
+      INNER JOIN key_people kp ON fp.people_id = kp.id
+      WHERE fp.grid_id = ? AND kp.risk_level = 'high'
+    `,
+      )
+      .get(grid.id);
+
     const totalVisits = db
       .prepare(`SELECT COUNT(*) as count FROM visits WHERE grid_id = ?`)
       .get(grid.id).count;
@@ -143,6 +211,7 @@ router.get("/by-grid", (req, res) => {
       grid_code: grid.code,
       household_count: grid.household_count,
       people_count: peopleCount,
+      risk_distribution: riskDistribution,
       visited_people: visitedPeople,
       visit_coverage: parseFloat(visitCoverage),
       app_installed: appInstalled,
@@ -150,6 +219,17 @@ router.get("/by-grid", (req, res) => {
       total_followups: totalFollowups,
       completed_followups: completedFollowups,
       followup_complete_rate: parseFloat(followupRate),
+      high_risk_followup_total: highRiskFollowups.total || 0,
+      high_risk_followup_completed: highRiskFollowups.completed || 0,
+      high_risk_followup_rate:
+        highRiskFollowups.total > 0
+          ? parseFloat(
+              (
+                (highRiskFollowups.completed / highRiskFollowups.total) *
+                100
+              ).toFixed(1),
+            )
+          : 0,
       total_visits: totalVisits,
     };
   });
@@ -172,6 +252,22 @@ router.get("/by-people-type", (req, res) => {
     `,
       )
       .get(type).count;
+
+    const riskByLevel = db
+      .prepare(
+        `
+      SELECT risk_level, COUNT(*) as count 
+      FROM key_people 
+      WHERE people_type = ? 
+      GROUP BY risk_level
+    `,
+      )
+      .all(type);
+
+    const riskDistribution = { high: 0, medium: 0, low: 0 };
+    riskByLevel.forEach((r) => {
+      riskDistribution[r.risk_level] = r.count;
+    });
 
     const eligibleCount = db
       .prepare(
@@ -230,16 +326,40 @@ router.get("/by-people-type", (req, res) => {
         ? ((encounteredFraud / eligibleCount) * 100).toFixed(1)
         : 0;
 
+    const highRiskFollowups = db
+      .prepare(
+        `
+      SELECT COUNT(*) as total,
+             SUM(CASE WHEN fp.status = 'completed' THEN 1 ELSE 0 END) as completed
+      FROM followup_plans fp
+      INNER JOIN key_people kp ON fp.people_id = kp.id
+      WHERE kp.people_type = ? AND kp.risk_level = 'high'
+    `,
+      )
+      .get(type);
+
     return {
       people_type: type,
       people_type_text: PEOPLE_TYPES[type],
       people_count: peopleCount,
+      risk_distribution: riskDistribution,
       visited_people: visitedPeople,
       visit_coverage: parseFloat(visitCoverage),
       app_installed: appInstalled,
       app_install_rate: parseFloat(appInstallRate),
       encountered_fraud: encounteredFraud,
       fraud_rate: parseFloat(fraudRate),
+      high_risk_followup_total: highRiskFollowups.total || 0,
+      high_risk_followup_completed: highRiskFollowups.completed || 0,
+      high_risk_followup_rate:
+        highRiskFollowups.total > 0
+          ? parseFloat(
+              (
+                (highRiskFollowups.completed / highRiskFollowups.total) *
+                100
+              ).toFixed(1),
+            )
+          : 0,
     };
   });
 
@@ -365,6 +485,22 @@ router.get("/grid/:id", (req, res) => {
       PEOPLE_TYPES[item.people_type];
   });
 
+  const riskByLevel = db
+    .prepare(
+      `
+    SELECT risk_level, COUNT(*) as count 
+    FROM key_people 
+    WHERE grid_id = ? 
+    GROUP BY risk_level
+  `,
+    )
+    .all(id);
+
+  const riskDistribution = { high: 0, medium: 0, low: 0 };
+  riskByLevel.forEach((r) => {
+    riskDistribution[r.risk_level] = r.count;
+  });
+
   const totalPeople = db
     .prepare(`SELECT COUNT(*) as count FROM key_people WHERE grid_id = ?`)
     .get(id).count;
@@ -421,6 +557,18 @@ router.get("/grid/:id", (req, res) => {
     )
     .get(id).count;
 
+  const highRiskFollowups = db
+    .prepare(
+      `
+    SELECT COUNT(*) as total,
+           SUM(CASE WHEN fp.status = 'completed' THEN 1 ELSE 0 END) as completed
+    FROM followup_plans fp
+    INNER JOIN key_people kp ON fp.people_id = kp.id
+    WHERE fp.grid_id = ? AND kp.risk_level = 'high'
+  `,
+    )
+    .get(id);
+
   res.json({
     code: 0,
     message: "success",
@@ -430,6 +578,7 @@ router.get("/grid/:id", (req, res) => {
       grid_code: grid.code,
       household_count: grid.household_count,
       total_people: totalPeople,
+      risk_distribution: riskDistribution,
       visited_people: visitedPeople,
       visit_coverage:
         eligiblePeople > 0
@@ -447,6 +596,17 @@ router.get("/grid/:id", (req, res) => {
           ? parseFloat(((completedFollowups / totalFollowups) * 100).toFixed(1))
           : 0,
       high_risk_count: highRiskCount,
+      high_risk_followup_total: highRiskFollowups.total || 0,
+      high_risk_followup_completed: highRiskFollowups.completed || 0,
+      high_risk_followup_rate:
+        highRiskFollowups.total > 0
+          ? parseFloat(
+              (
+                (highRiskFollowups.completed / highRiskFollowups.total) *
+                100
+              ).toFixed(1),
+            )
+          : 0,
       encountered_fraud_count: encounteredFraudCount,
       people_by_type: peopleTypeStats,
     },

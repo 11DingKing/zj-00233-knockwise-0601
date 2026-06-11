@@ -13,10 +13,20 @@ app.use(express.urlencoded({ extended: true }));
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 const dbPath = path.join(__dirname, "data", "antifraud.db");
-if (!fs.existsSync(dbPath)) {
-  console.log("数据库不存在，正在初始化...");
+const db = require("./db");
+const tableCount = db
+  .prepare(
+    `SELECT COUNT(*) as count FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'`,
+  )
+  .get().count;
+
+if (tableCount === 0) {
+  console.log("数据库为空，正在初始化...");
   require("./scripts/initDB");
 }
+
+const { upgradeDatabase } = require("./dbUpgrade");
+upgradeDatabase();
 
 app.get("/api", (req, res) => {
   res.json({

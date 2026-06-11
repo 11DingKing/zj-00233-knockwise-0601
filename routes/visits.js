@@ -1,6 +1,20 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../db");
+const {
+  AWARENESS_LEVELS,
+  updatePersonRiskLevel,
+  generateFollowupPlan,
+} = require("../riskCalculator");
+
+router.get("/awareness-levels", (req, res) => {
+  const levels = Object.entries(AWARENESS_LEVELS).map(([key, value]) => ({
+    key,
+    value: value.text,
+    score: value.score,
+  }));
+  res.json({ code: 0, message: "success", data: levels });
+});
 
 router.get("/", (req, res) => {
   const {
@@ -82,6 +96,10 @@ router.get("/", (req, res) => {
     item.has_app_text = item.has_app ? "已安装" : "未安装";
     item.encountered_fraud_text = item.encountered_fraud ? "是" : "否";
     item.is_followup_text = item.is_followup ? "是" : "否";
+    item.anti_fraud_awareness_text =
+      AWARENESS_LEVELS[item.anti_fraud_awareness]?.text ||
+      item.anti_fraud_awareness ||
+      "未记录";
   });
 
   res.json({
@@ -119,6 +137,10 @@ router.get("/:id", (req, res) => {
   visit.has_app_text = visit.has_app ? "已安装" : "未安装";
   visit.encountered_fraud_text = visit.encountered_fraud ? "是" : "否";
   visit.is_followup_text = visit.is_followup ? "是" : "否";
+  visit.anti_fraud_awareness_text =
+    AWARENESS_LEVELS[visit.anti_fraud_awareness]?.text ||
+    visit.anti_fraud_awareness ||
+    "未记录";
 
   res.json({
     code: 0,
@@ -139,6 +161,7 @@ router.post("/", (req, res) => {
     encountered_fraud = 0,
     fraud_type,
     is_followup = 0,
+    anti_fraud_awareness = "medium",
     notes,
   } = req.body;
 
@@ -155,6 +178,13 @@ router.post("/", (req, res) => {
     return res.json({ code: 400, message: "网格不存在", data: null });
   }
 
+  if (
+    anti_fraud_awareness &&
+    !AWARENESS_LEVELS.hasOwnProperty(anti_fraud_awareness)
+  ) {
+    return res.json({ code: 400, message: "反诈意识等级不正确", data: null });
+  }
+
   let finalPeopleName = people_name;
   if (people_id && !finalPeopleName) {
     const person = db
@@ -165,8 +195,8 @@ router.post("/", (req, res) => {
 
   const stmt = db.prepare(`
     INSERT INTO visits (grid_id, worker_id, people_id, people_name, visit_time,
-                       content, has_app, encountered_fraud, fraud_type, is_followup, notes)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       content, has_app, encountered_fraud, fraud_type, is_followup, anti_fraud_awareness, notes)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const result = stmt.run(
     grid_id,
@@ -179,17 +209,25 @@ router.post("/", (req, res) => {
     encountered_fraud ? 1 : 0,
     fraud_type,
     is_followup ? 1 : 0,
+    anti_fraud_awareness,
     notes,
   );
 
-  if (people_id && has_app) {
-    db.prepare(`UPDATE key_people SET has_app = 1 WHERE id = ?`).run(people_id);
+  let riskUpdate = null;
+  let followupPlan = null;
+  if (people_id) {
+    riskUpdate = updatePersonRiskLevel(people_id);
+    followupPlan = generateFollowupPlan(people_id);
   }
 
   res.json({
     code: 0,
     message: "创建成功",
-    data: { id: result.lastInsertRowid },
+    data: {
+      id: result.lastInsertRowid,
+      risk_update: riskUpdate,
+      followup_plan: followupPlan,
+    },
   });
 });
 
@@ -206,6 +244,7 @@ router.put("/:id", (req, res) => {
     encountered_fraud,
     fraud_type,
     is_followup,
+    anti_fraud_awareness,
     notes,
   } = req.body;
 
@@ -221,9 +260,16 @@ router.put("/:id", (req, res) => {
     }
   }
 
+  if (
+    anti_fraud_awareness &&
+    !AWARENESS_LEVELS.hasOwnProperty(anti_fraud_awareness)
+  ) {
+    return res.json({ code: 400, message: "反诈意识等级不正确", data: null });
+  }
+
   const stmt = db.prepare(`
     UPDATE visits SET grid_id = ?, worker_id = ?, people_id = ?, people_name = ?, visit_time = ?,
-    content = ?, has_app = ?, encountered_fraud = ?, fraud_type = ?, is_followup = ?, notes = ?
+    content = ?, has_app = ?, encountered_fraud = ?, fraud_type = ?, is_followup = ?, anti_fraud_awareness = ?, notes = ?
     WHERE id = ?
   `);
   stmt.run(
@@ -241,11 +287,29 @@ router.put("/:id", (req, res) => {
       : visit.encountered_fraud,
     fraud_type !== undefined ? fraud_type : visit.fraud_type,
     is_followup !== undefined ? (is_followup ? 1 : 0) : visit.is_followup,
+    anti_fraud_awareness !== undefined
+      ? anti_fraud_awareness
+      : visit.anti_fraud_awareness,
     notes !== undefined ? notes : visit.notes,
     id,
   );
 
-  res.json({ code: 0, message: "更新成功", data: null });
+  const targetPeopleId = people_id !== undefined ? people_id : visit.people_id;
+  let riskUpdate = null;
+  let followupPlan = null;
+  if (targetPeopleId) {
+    riskUpdate = updatePersonRiskLevel(targetPeopleId);
+    followupPlan = generateFollowupPlan(targetPeopleId);
+  }
+
+  res.json({
+    code: 0,
+    message: "更新成功",
+    data: {
+      risk_update: riskUpdate,
+      followup_plan: followupPlan,
+    },
+  });
 });
 
 router.delete("/:id", (req, res) => {

@@ -42,7 +42,9 @@ db.exec(`
     address TEXT,
     grid_id INTEGER NOT NULL,
     people_type TEXT NOT NULL,
-    risk_level TEXT DEFAULT 'normal',
+    risk_level TEXT DEFAULT 'medium',
+    risk_score INTEGER DEFAULT 50,
+    has_app INTEGER DEFAULT 0,
     notes TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (grid_id) REFERENCES grids(id)
@@ -59,6 +61,7 @@ db.exec(`
     has_app INTEGER DEFAULT 0,
     encountered_fraud INTEGER DEFAULT 0,
     fraud_type TEXT,
+    anti_fraud_awareness TEXT DEFAULT 'medium',
     is_followup INTEGER DEFAULT 0,
     notes TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -144,7 +147,7 @@ workers.forEach((w) => insertWorker.run(w[0], w[1], w[2]));
 console.log("网格员数据插入完成");
 
 const insertPeople = db.prepare(
-  `INSERT INTO key_people (name, gender, age, phone, id_card, address, grid_id, people_type, risk_level, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  `INSERT INTO key_people (name, gender, age, phone, id_card, address, grid_id, people_type, risk_level, risk_score, has_app, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 );
 
 const keyPeople = [
@@ -158,6 +161,8 @@ const keyPeople = [
     1,
     "elderly",
     "high",
+    85,
+    1,
     "独居老人，子女在外地，听力不好",
   ],
   [
@@ -170,6 +175,8 @@ const keyPeople = [
     1,
     "elderly",
     "medium",
+    55,
+    0,
     "退休教师，平时关注健康养生类信息",
   ],
   [
@@ -182,6 +189,8 @@ const keyPeople = [
     1,
     "mom",
     "medium",
+    45,
+    1,
     "全职妈妈，孩子3岁，经常网购",
   ],
   [
@@ -194,6 +203,8 @@ const keyPeople = [
     1,
     "mom",
     "high",
+    80,
+    0,
     "双胞胎妈妈，做微商，经常接触网络兼职信息",
   ],
   [
@@ -206,6 +217,8 @@ const keyPeople = [
     1,
     "graduate",
     "high",
+    78,
+    0,
     "刚毕业找工作，求职心切",
   ],
   [
@@ -218,6 +231,8 @@ const keyPeople = [
     1,
     "small_business",
     "medium",
+    50,
+    1,
     "开小超市，经常进货渠道多",
   ],
   [
@@ -230,6 +245,8 @@ const keyPeople = [
     2,
     "elderly",
     "high",
+    90,
+    0,
     "独居老人，有高血压，经常买保健品",
   ],
   [
@@ -242,6 +259,8 @@ const keyPeople = [
     2,
     "elderly",
     "medium",
+    52,
+    0,
     "退休干部，喜欢参加社区活动",
   ],
   [
@@ -254,6 +273,8 @@ const keyPeople = [
     2,
     "mom",
     "medium",
+    48,
+    1,
     "孩子上小学，关注教育类信息",
   ],
   [
@@ -266,6 +287,8 @@ const keyPeople = [
     2,
     "graduate",
     "high",
+    75,
+    0,
     "应届毕业生，正在找工作",
   ],
   [
@@ -278,6 +301,8 @@ const keyPeople = [
     2,
     "small_business",
     "medium",
+    50,
+    0,
     "开理发店，老顾客多",
   ],
   [
@@ -290,6 +315,8 @@ const keyPeople = [
     3,
     "elderly",
     "high",
+    82,
+    0,
     "独居老人，视力不好",
   ],
   [
@@ -302,6 +329,8 @@ const keyPeople = [
     3,
     "elderly",
     "medium",
+    45,
+    0,
     "喜欢下棋，社交活动多",
   ],
   [
@@ -314,6 +343,8 @@ const keyPeople = [
     3,
     "mom",
     "medium",
+    52,
+    0,
     "孩子2岁，在家带娃",
   ],
   [
@@ -326,6 +357,8 @@ const keyPeople = [
     3,
     "graduate",
     "medium",
+    50,
+    0,
     "刚毕业，实习中",
   ],
   [
@@ -338,6 +371,8 @@ const keyPeople = [
     3,
     "small_business",
     "high",
+    75,
+    1,
     "开饭店，资金周转需求大",
   ],
   [
@@ -350,6 +385,8 @@ const keyPeople = [
     4,
     "elderly",
     "high",
+    88,
+    0,
     "独居老人，经常接到陌生电话",
   ],
   [
@@ -362,6 +399,8 @@ const keyPeople = [
     4,
     "elderly",
     "medium",
+    50,
+    0,
     "退休工人，喜欢看报纸",
   ],
   [
@@ -374,6 +413,8 @@ const keyPeople = [
     4,
     "mom",
     "high",
+    95,
+    0,
     "做网络兼职，刷单被骗过",
   ],
   [
@@ -386,6 +427,8 @@ const keyPeople = [
     4,
     "graduate",
     "medium",
+    48,
+    0,
     "刚毕业，想找稳定工作",
   ],
   [
@@ -398,16 +441,31 @@ const keyPeople = [
     4,
     "small_business",
     "medium",
+    52,
+    0,
     "开服装店，进货渠道杂",
   ],
 ];
 keyPeople.forEach((p) =>
-  insertPeople.run(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9]),
+  insertPeople.run(
+    p[0],
+    p[1],
+    p[2],
+    p[3],
+    p[4],
+    p[5],
+    p[6],
+    p[7],
+    p[8],
+    p[9],
+    p[10],
+    p[11],
+  ),
 );
 console.log("重点人群数据插入完成");
 
 const insertVisit = db.prepare(
-  `INSERT INTO visits (grid_id, worker_id, people_id, people_name, visit_time, content, has_app, encountered_fraud, fraud_type, is_followup, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  `INSERT INTO visits (grid_id, worker_id, people_id, people_name, visit_time, content, has_app, encountered_fraud, fraud_type, anti_fraud_awareness, is_followup, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 );
 
 const visits = [
@@ -421,6 +479,7 @@ const visits = [
     0,
     0,
     null,
+    "very_weak",
     0,
     "老人听力不好，反复讲解",
   ],
@@ -434,6 +493,7 @@ const visits = [
     1,
     0,
     null,
+    "good",
     0,
     "已安装国家反诈中心APP",
   ],
@@ -447,6 +507,7 @@ const visits = [
     0,
     1,
     "求职诈骗",
+    "weak",
     0,
     "之前遇到过网上招聘刷单的，差点上当",
   ],
@@ -460,6 +521,7 @@ const visits = [
     1,
     0,
     null,
+    "medium",
     0,
     "老板时间紧，简单讲解了几种常见诈骗类型",
   ],
@@ -473,6 +535,7 @@ const visits = [
     0,
     1,
     "保健品诈骗",
+    "very_weak",
     0,
     "之前买过保健品，花了不少钱",
   ],
@@ -486,6 +549,7 @@ const visits = [
     1,
     0,
     null,
+    "good",
     0,
     "孩子上小学，提醒注意校园相关诈骗",
   ],
@@ -499,6 +563,7 @@ const visits = [
     0,
     0,
     null,
+    "weak",
     0,
     "应届毕业生，正在找工作",
   ],
@@ -512,6 +577,7 @@ const visits = [
     0,
     0,
     null,
+    "very_weak",
     0,
     "独居老人，视力不好",
   ],
@@ -525,6 +591,7 @@ const visits = [
     1,
     0,
     null,
+    "medium",
     0,
     "开饭店，资金周转需注意",
   ],
@@ -538,6 +605,7 @@ const visits = [
     0,
     0,
     null,
+    "medium",
     0,
     "刚毕业实习中",
   ],
@@ -551,6 +619,7 @@ const visits = [
     0,
     1,
     "电话诈骗",
+    "very_weak",
     0,
     "经常接到陌生电话，之前被骗过2000元",
   ],
@@ -564,6 +633,7 @@ const visits = [
     0,
     1,
     "刷单诈骗",
+    "very_weak",
     0,
     "之前刷单被骗过3000元，重点回访对象",
   ],
@@ -577,6 +647,7 @@ const visits = [
     1,
     0,
     null,
+    "weak",
     1,
     "已安装国家反诈中心APP，设置了来电预警",
   ],
@@ -590,6 +661,7 @@ const visits = [
     0,
     0,
     null,
+    "weak",
     1,
     "老人说最近没再买保健品了",
   ],
@@ -607,6 +679,7 @@ visits.forEach((v) =>
     v[8],
     v[9],
     v[10],
+    v[11],
   ),
 );
 console.log("走访记录插入完成");
